@@ -1,159 +1,134 @@
-# Turborepo starter
+# Quizo
 
-This Turborepo starter is maintained by the Turborepo core team.
+A real-time quiz platform. A host creates a quiz and shares a 6-digit code, players join from the web or a mobile app, and everyone answers live while the leaderboard updates after each question.
 
-## Using this example
+## Features
 
-Run the following command:
+- Sign up and log in
+- Create quizzes with timed questions
+- Host a live session with a 6-digit join code
+- Join as a guest with just a username
+- Server-side timing and scoring: faster correct answers earn more points (500 to 1000)
+- Live leaderboard after every question
+- Web app and React Native player app
 
-```sh
-npx create-turbo@latest
+## Tech stack
+
+| Part | Technology |
+|---|---|
+| Web app | Next.js, React, Tailwind CSS |
+| Mobile app | React Native, Expo |
+| REST API | Node.js, Express, JWT, bcrypt |
+| Real-time server | WebSockets (`ws`), Zod validation |
+| Database | PostgreSQL, Prisma |
+| Monorepo | Turborepo, pnpm workspaces |
+
+## How it works
+
+```
+ Web app ----- HTTP -----> http-backend ---+
+    |                                      |
+    +------- WebSocket --> ws-backend -----+--> PostgreSQL
+                              ^
+ Mobile app --- WebSocket ----+
 ```
 
-## What's inside?
+- `http-backend` handles accounts, quizzes and session creation.
+- `ws-backend` runs live games. It keeps each active room in memory, controls the timer and saves results to the database.
 
-This Turborepo includes the following packages/apps:
+## Project structure
 
-### Apps and Packages
-
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `@next/eslint-plugin-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
-
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
-
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Build
-
-To build all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo build
+```
+apps/
+  frontend/       Next.js web app (host and player)
+  http-backend/   REST API
+  ws-backend/     WebSocket game server
+packages/
+  db/             Prisma schema, migrations and client
+  common/         Shared WebSocket message schemas
+  backend-common/ Shared backend config
+quizo-mobile/     React Native player app
 ```
 
-Without global `turbo`, use your package manager:
+## Getting started
 
-```sh
-cd my-turborepo
-npx turbo build
-pnpm exec turbo build
-pnpm exec turbo build
+### Prerequisites
+
+- Node.js 24 or later
+- pnpm
+- Docker (or any PostgreSQL database)
+
+### 1. Install
+
+```bash
+git clone https://github.com/suhanij22/quizo.git
+cd quizo
+pnpm install
 ```
 
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+### 2. Set up the database
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo build --filter=docs
+```bash
+docker compose up -d
 ```
 
-Without global `turbo`:
+Create `packages/db/.env`, using the password from `docker-compose.yaml`:
 
-```sh
-npx turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
+```env
+DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/mydb"
 ```
 
-### Develop
+Then generate the Prisma client and apply the migrations:
 
-To develop all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo dev
+```bash
+cd packages/db
+pnpm exec prisma generate --config prisma7.config.ts
+pnpm exec prisma migrate deploy --config prisma7.config.ts
+cd ../..
 ```
 
-Without global `turbo`, use your package manager:
+### 3. Build the backends
 
-```sh
-cd my-turborepo
-npx turbo dev
-pnpm exec turbo dev
-pnpm exec turbo dev
+```bash
+pnpm turbo run build --filter=http-backend --filter=ws-backend
 ```
 
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+### 4. Run
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+Use a separate terminal for each command, from the project root:
 
-```sh
-turbo dev --filter=web
+```bash
+pnpm --filter http-backend start   # http://localhost:3001
+pnpm --filter ws-backend start     # ws://localhost:8080
+pnpm --filter frontend dev         # http://localhost:3000
 ```
 
-Without global `turbo`:
+### 5. Run the mobile app
 
-```sh
-npx turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
+1. Set `SERVER_IP` in `quizo-mobile/App.tsx` to your computer's local IP address.
+2. Connect your phone to the same network as your computer.
+3. Start the app and scan the QR code with Expo Go:
+
+```bash
+cd quizo-mobile
+npm install
+npx expo start
 ```
 
-### Remote Caching
+## Playing a game
 
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
+1. Sign up on the web app and create a quiz with questions.
+2. Start a session to get a join code.
+3. Players enter the code and a username.
+4. The host presses **Start**.
 
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
+## Roadmap
 
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
+- Move secrets and server URLs to environment variables
+- Restrict quiz answers to the quiz owner
+- Let players reconnect to a running game
+- Deploy the web app and backends
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+## Author
 
-```sh
-cd my-turborepo
-turbo login
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo login
-pnpm exec turbo login
-pnpm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo link
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo link
-pnpm exec turbo link
-pnpm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+**Suhani Jain**, [@suhanij22](https://github.com/suhanij22)
